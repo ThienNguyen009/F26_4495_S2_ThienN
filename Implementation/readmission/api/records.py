@@ -7,16 +7,19 @@
 import json
 from typing import Literal, Optional
 
+import pandas as pd
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import text
 
 from api.auth import current_user
 from api.db import ENGINE
-from api.queue import DecisionIn, latest_decisions, save_decision
+from api.queue import DecisionIn, latest_decisions, save_decision, score_cohort
 from api.scoring import PatientIn, explain, explain_patient, tier_of, to_features
 
 router = APIRouter(prefix="/records")
+
+MAX_BATCH = 5000   # rows per CSV upload (same limit as /cohort/score)
 
 
 class Identity(BaseModel):
@@ -69,24 +72,49 @@ def summary(r) -> dict:
     }
 
 
+INSERT_RECORD = text("""
+    INSERT INTO scored_records (user_id, patient_name, mrn, encounter_ref, unit_bed, race,
+                                scored_by, features, probability, tier, in_queue, queued_at)
+    VALUES (:user_id, :patient_name, :mrn, :encounter_ref, :unit_bed, :race,
+            :scored_by, CAST(:features AS JSONB), :probability, :tier,
+            :q, CASE WHEN :q THEN now() END)
+    RETURNING id, created_at""")
+
+
+def insert_record(conn, user_id: int, rec: RecordIn, add_to_queue: bool,
+                  probability: Optional[float] = None) -> dict:
+    """Store one record. The score is always computed on the server (never trusted from the
+    client): pass it in when it was already computed for a whole batch."""
+    if probability is None:
+        probability, _, _ = explain(to_features(rec.features))
+    tier = tier_of(probability)
+    ident = {k: blank_to_none(v) for k, v in rec.identity.model_dump().items()}
+    row = conn.execute(INSERT_RECORD, {"user_id": user_id, **ident,
+                                       "features": json.dumps(rec.features.model_dump()),
+                                       "probability": probability, "tier": tier, "q": add_to_queue}).one()
+    return {"id": row.id, "created_at": row.created_at.isoformat(),
+            "probability": round(probability, 2), "tier": tier, "in_queue": add_to_queue}
+
+
 @router.post("", status_code=201)
 def add_record(body: RecordIn, user=Depends(current_user)):
-    probability, _, _ = explain(to_features(body.features))
-    tier = tier_of(probability)
-    ident = {k: blank_to_none(v) for k, v in body.identity.model_dump().items()}
     with ENGINE.begin() as conn:
-        row = conn.execute(
-            text("""INSERT INTO scored_records (user_id, patient_name, mrn, encounter_ref, unit_bed, race,
-                                                scored_by, features, probability, tier, in_queue, queued_at)
-                    VALUES (:user_id, :patient_name, :mrn, :encounter_ref, :unit_bed, :race,
-                            :scored_by, CAST(:features AS JSONB), :probability, :tier,
-                            :q, CASE WHEN :q THEN now() END)
-                    RETURNING id, created_at"""),
-            {"user_id": user.id, **ident, "features": json.dumps(body.features.model_dump()),
-             "probability": probability, "tier": tier, "q": body.add_to_queue},
-        ).one()
-    return {"id": row.id, "created_at": row.created_at.isoformat(),
-            "probability": round(probability, 2), "tier": tier, "in_queue": body.add_to_queue}
+        return insert_record(conn, user.id, body, body.add_to_queue)
+
+
+class BatchIn(BaseModel):
+    records: list[RecordIn] = Field(min_length=1, max_length=MAX_BATCH)
+    add_to_queue: bool = False
+
+
+@router.post("/batch", status_code=201)
+def add_records(body: BatchIn, user=Depends(current_user)):
+    """Save many records at once (CSV upload). All or nothing: one transaction."""
+    scored = score_cohort(pd.DataFrame([r.features.model_dump() for r in body.records]))   # one model call
+    with ENGINE.begin() as conn:
+        saved = [insert_record(conn, user.id, r, body.add_to_queue, float(p))
+                 for r, p in zip(body.records, scored["probability"])]
+    return {"saved": len(saved), "ids": [s["id"] for s in saved], "in_queue": body.add_to_queue}
 
 
 @router.get("")
