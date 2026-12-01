@@ -4,6 +4,5 @@ export const NAV: { to: string; label: string; also?: string[] }[] = [
   { to: '/', label: 'Cohort intake', also: ['/score'] },
   { to: '/queue', label: 'Discharge queue' },
   { to: '/patients', label: 'Patients', also: ['/patient/'] },
-  { to: '/model', label: 'Model & fairness' },
   { to: '/threshold', label: 'Threshold & cost' },
 ]
