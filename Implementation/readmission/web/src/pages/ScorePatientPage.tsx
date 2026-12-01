@@ -367,7 +367,12 @@ function ResultColumn({
 }) {
   const saved = savedId !== null
   const tierStyle = result ? ({ '--tier': TIER_COLOR[result.tier] } as CSSProperties) : undefined
-  const maxAbs = Math.max(0.01, ...(result?.contributions.map((c) => Math.abs(c.value)) ?? []))
+  // one shared scale: the zero line sits where the largest "lowers" and "raises" bars both fit
+  const values = result?.contributions.map((c) => c.value) ?? []
+  const maxUp = Math.max(0, ...values)
+  const maxDown = Math.max(0, ...values.map((v) => -v))
+  const span = Math.max(maxUp + maxDown, 0.005)
+  const zero = (maxDown / span) * 100
 
   return (
     <Stack gap="md" h="100%">
@@ -410,26 +415,42 @@ function ResultColumn({
             <Text size="sm" c="gray.7" mt={4} mb="md">
               Largest contributions, from a base rate of {result.base_rate.toFixed(2)}.
             </Text>
-            <Stack gap={6}>
-              {result.contributions.map((c) => (
-                <div key={c.feature} className={classes.contribRow}>
-                  <Text size="sm" ta="right" lh={1.3}>
-                    {c.feature}
-                  </Text>
-                  <div className={classes.contribBars}>
-                    <div
-                      className={classes.contribBar}
+            <div className={classes.contribChart} style={{ '--zero': `${zero}%` } as CSSProperties}>
+              {result.contributions.map((c) => {
+                const width = (Math.abs(c.value) / span) * 100
+                return (
+                  <div key={c.feature} className={classes.contribRow}>
+                    <Text size="sm" ta="right" lh={1.3} className={classes.contribLabel}>
+                      {c.feature}
+                    </Text>
+                    <div className={classes.contribTrack}>
+                      <div
+                        className={classes.contribBar}
+                        data-negative={c.value < 0 || undefined}
+                        style={{ left: `${c.value < 0 ? zero - width : zero}%`, width: `${width}%` }}
+                      />
+                    </div>
+                    <Text
+                      size="sm"
+                      fw={600}
+                      ta="right"
+                      className={classes.contribValue}
                       data-negative={c.value < 0 || undefined}
-                      style={{ width: `${(Math.abs(c.value) / maxAbs) * 75}%` }}
-                    />
+                    >
+                      {c.value > 0 ? '+' : '−'}
+                      {Math.abs(c.value).toFixed(2)}
+                    </Text>
                   </div>
-                  <Text size="sm" fw={600} c={c.value < 0 ? 'var(--negative)' : 'var(--risk-high)'}>
-                    {c.value > 0 ? '+' : '−'}
-                    {Math.abs(c.value).toFixed(2)}
-                  </Text>
+                )
+              })}
+              <div className={classes.contribRow} aria-hidden>
+                <span />
+                <div className={classes.contribAxis}>
+                  <span style={{ left: 'var(--zero)' }}>0</span>
                 </div>
-              ))}
-            </Stack>
+                <span />
+              </div>
+            </div>
           </>
         ) : (
           <Text size="sm" c="gray.6" mt={4}>

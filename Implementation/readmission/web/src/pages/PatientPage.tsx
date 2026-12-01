@@ -149,7 +149,7 @@ function RiskCard({ detail }: { detail: PatientDetail }) {
       </div>
       <div className={classes.meterBlock}>
         <span className={classes.tierBadge}>{TIER_LABEL[detail.tier]}</span>
-        <div className={classes.meter}>
+        <div className={classes.meter}> 
           <div className={classes.meterFill} style={{ width: `${detail.probability * 100}%` }} />
           <div className={classes.meterMark} style={{ left: `${detail.high_threshold * 100}%` }} />
         </div>
