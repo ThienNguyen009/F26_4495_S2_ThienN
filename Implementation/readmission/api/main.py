@@ -14,6 +14,7 @@ from contextlib import asynccontextmanager
 
 from api.auth import router as auth_router
 from api.db import init_db
+from api.cohort import router as cohort_router
 from api.queue import router as queue_router
 from api.records import router as records_router
 from api.scoring import router as scoring_router
@@ -35,6 +36,7 @@ app.include_router(scoring_router)
 app.include_router(queue_router)
 app.include_router(threshold_router)
 app.include_router(records_router)
+app.include_router(cohort_router)
  
 # @app.get("/")
 # def running():
