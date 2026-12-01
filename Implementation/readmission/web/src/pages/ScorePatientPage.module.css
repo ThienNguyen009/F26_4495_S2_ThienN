@@ -127,32 +127,77 @@
 }
 
 /* WHY chart: label | bar area centred on zero | value */
-.contribRow {
+/* WHY chart: label | track (shared scale, zero line at --zero) | value — same columns on every row */
+.contribChart {
   display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 48px;
-  align-items: center;
-  gap: 12px;
-  min-height: 28px;
+  grid-template-columns: minmax(0, 1.3fr) minmax(80px, 1fr) max-content;
+  column-gap: 12px;
 }
 
-.contribBars {
+.contribRow {
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
+  align-items: stretch;
+}
+
+.contribLabel {
+  align-self: center;
+  padding: 4px 0;
+  overflow-wrap: anywhere;
+}
+
+/* rows touch (no gap) so the zero line drawn in each track reads as one continuous axis */
+.contribTrack {
   position: relative;
-  height: 12px;
-  border-left: 1px solid var(--mantine-color-gray-3);
-  margin-left: 20%;
+  min-height: 30px;
+
+  &::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: var(--zero);
+    width: 1px;
+    background: var(--mantine-color-gray-5);
+  }
 }
 
 .contribBar {
   position: absolute;
-  top: 0;
-  height: 100%;
+  top: 50%;
+  height: 12px;
+  transform: translateY(-50%);
   border-radius: 0 3px 3px 0;
   background: var(--risk-high);
 
   &[data-negative] {
-    right: 100%;
     border-radius: 3px 0 0 3px;
     background: var(--negative);
+  }
+}
+
+.contribValue {
+  align-self: center;
+  color: var(--risk-high);
+  font-variant-numeric: tabular-nums;
+
+  &[data-negative] {
+    color: var(--negative);
+  }
+}
+
+.contribAxis {
+  position: relative;
+  height: 18px;
+  border-top: 1px solid var(--mantine-color-gray-3);
+
+  & > span {
+    position: absolute;
+    top: 2px;
+    transform: translateX(-50%);
+    font-size: 11px;
+    color: var(--mantine-color-gray-7);
   }
 }
 
