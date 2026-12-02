@@ -183,6 +183,14 @@ function WhyCard({ detail }: { detail: PatientDetail }) {
         SHAP contributions to this prediction in probability points, starting from a base rate of{' '}
         {detail.base_rate.toFixed(2)}.
       </Text>
+      <Text size="sm" c="gray.7" mt="xs">
+        <b>How to read this:</b> SHAP (SHapley Additive exPlanations) shows how much each piece of
+        this patient's information moved their risk score. Every patient starts at the base rate of{' '}
+        {detail.base_rate.toFixed(2)}, which is the model's average prediction. Each bar then pushes the
+        score up (raises risk) or down (lowers risk), ending at this patient's score of{' '}
+        {detail.probability.toFixed(2)}. Longer bars had more influence. These bars explain what the
+        model weighed. They don't show what causes readmission.
+      </Text>
       <Group gap="lg" mt="sm" mb="md">
         <span className={classes.legend} style={{ '--c': 'var(--risk-high)' } as CSSProperties}>
           Raises risk
