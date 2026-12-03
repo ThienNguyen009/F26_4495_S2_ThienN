@@ -5,12 +5,14 @@ import {
   ScrollArea,
   Switch,
   Text,
+  Tooltip,
   UnstyledButton,
   useComputedColorScheme,
   useMantineColorScheme,
 } from '@mantine/core'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { logout } from '../api/auth'
+import { AppLogo } from '../components/AppLogo'
 import { useUser } from '../components/userContext'
 import classes from './AppLayout.module.css'
 import { NAV } from './nav'
@@ -56,30 +58,41 @@ export function AppLayout() {
     <>
       <Group component="header" className={classes.header} justify="space-between" wrap="nowrap" gap={0}>
         <span className={classes.brand}>
-          <span className={classes.logo} aria-hidden>
-            <svg {...iconProps} width={16} height={16} strokeWidth={2.5}>
-              <path d="M3 12h4l3-8 4 16 3-8h4" />
-            </svg>
-          </span>
+          <AppLogo />
           <span className={classes.brandText}>Discharge Risk Console</span>
         </span>
         <span className={classes.divider} aria-hidden />
-        <ScrollArea type="never" style={{ flex: 1, alignSelf: 'stretch' }} classNames={{ viewport: classes.navViewport }}>
+        <ScrollArea
+          type="never"
+          style={{ flex: 1, alignSelf: 'stretch' }}
+          classNames={{ viewport: classes.navViewport }}
+        >
           <nav className={classes.nav} aria-label="Main">
             {NAV.map((item) => (
-              <NavLink
+              <Tooltip
                 key={item.to}
-                to={item.to}
-                end
-                className={classes.tab}
-                aria-current={
-                  item.also?.some((p) => (p.endsWith('/') ? pathname.startsWith(p) : pathname === p))
-                    ? 'page'
-                    : undefined
-                }
+                label={item.hint}
+                multiline
+                w={240}
+                withArrow
+                openDelay={300}
+                position="bottom"
+                offset={4}
+                withinPortal
               >
-                {item.label}
-              </NavLink>
+                <NavLink
+                  to={item.to}
+                  end
+                  className={classes.tab}
+                  aria-current={
+                    item.also?.some((p) => (p.endsWith('/') ? pathname.startsWith(p) : pathname === p))
+                      ? 'page'
+                      : undefined
+                  }
+                >
+                  {item.label}
+                </NavLink>
+              </Tooltip>
             ))}
           </nav>
         </ScrollArea>
@@ -102,9 +115,7 @@ export function AppLayout() {
             <Menu.Item
               closeMenuOnClick={false}
               leftSection={<MoonIcon />}
-              rightSection={
-                <Switch size="sm" checked={dark} onChange={toggleColorScheme} tabIndex={-1} aria-hidden />
-              }
+              rightSection={<Switch size="sm" checked={dark} onChange={toggleColorScheme} tabIndex={-1} aria-hidden />}
               onClick={toggleColorScheme}
             >
               Dark theme

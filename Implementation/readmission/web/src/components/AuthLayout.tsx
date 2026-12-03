@@ -1,5 +1,6 @@
 import { Box, Flex, Group, Stack, Text, Title } from '@mantine/core'
 import type { ReactNode } from 'react'
+import { AppLogo } from './AppLogo'
 
 type Props = { title: string; subtitle: string; children: ReactNode }
 
@@ -16,7 +17,7 @@ export function AuthLayout({ title, subtitle, children }: Props) {
         style={{ borderRadius: 'var(--mantine-radius-md)' }}
       >
         <Group gap={10} mb={32}>
-          <Box w={12} h={12} bg="brand.7" style={{ borderRadius: 3 }} />
+          <AppLogo size={34} />
           <Text fw={800} size="lg">
             Discharge Risk Console
           </Text>
