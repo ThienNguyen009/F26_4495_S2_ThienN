@@ -1,0 +1,33 @@
+/*
+  Dark theme. The pages style themselves with the gray/white/brand palette
+  variables, so dark mode remaps those variables instead of restyling each page:
+  low grays become dark surfaces, high grays become light text.
+
+  Mantine injects its own variables at runtime with `:root` and
+  `:root[data-mantine-color-scheme="dark"]`, so this selector must be more
+  specific (html:root[...]) to win regardless of stylesheet order.
+*/
+html:root[data-mantine-color-scheme='dark'] {
+  --mantine-color-white: #1b1f23;
+  --mantine-color-black: #e9ecef;
+
+  --mantine-color-gray-0: #121518;
+  --mantine-color-gray-1: #22272c;
+  --mantine-color-gray-2: #2a3036;
+  --mantine-color-gray-3: #323940;
+  --mantine-color-gray-4: #424a52;
+  --mantine-color-gray-5: #6b737b;
+  --mantine-color-gray-6: #8f979f;
+  --mantine-color-gray-7: #adb4bb;
+  --mantine-color-gray-8: #d2d7dc;
+  --mantine-color-gray-9: #eceff2;
+
+  --mantine-color-brand-0: #10291c;
+  --mantine-color-brand-1: #153523;
+  --mantine-color-brand-2: #1c4a31;
+  --mantine-color-brand-7: #23935a;
+  --mantine-color-brand-8: #6cc497;
+
+  --mantine-color-body: var(--mantine-color-gray-0);
+  --mantine-color-text: var(--mantine-color-gray-9);
+}

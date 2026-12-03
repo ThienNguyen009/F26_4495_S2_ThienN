@@ -54,6 +54,22 @@ export type PatientDetail = {
 
 export type DecisionIn = { decision: Decision['decision']; action: string; reason?: string }
 
+// demo patients open by encounter; saved records open their own record page
+export const patientHref = (p: QueuePatient) =>
+  p.source === 'saved' ? `/patient/record/${p.record_id}` : `/patient/${p.encounter_id}`
+
+// review order: undecided patients first, each group keeping the API's highest-risk-first order
+export const reviewOrder = (patients: QueuePatient[]) => [
+  ...patients.filter((p) => !p.decision),
+  ...patients.filter((p) => p.decision),
+]
+
+// the next undecided patient after a decision on `currentHref`, or null when the queue is done
+export async function nextPending(currentHref: string): Promise<QueuePatient | null> {
+  const { patients } = await getQueue()
+  return patients.find((p) => !p.decision && patientHref(p) !== currentHref) ?? null
+}
+
 export const getQueue = () => request<Queue>('/queue')
 export const getPatient = (encounterId: string) => request<PatientDetail>(`/queue/${encodeURIComponent(encounterId)}`)
 export const saveDecision = (encounterId: string, body: DecisionIn) =>

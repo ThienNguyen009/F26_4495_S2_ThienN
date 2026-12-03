@@ -65,11 +65,22 @@ function downloadCsv(filename: string, rows: (string | number | null)[][]) {
   const a = document.createElement('a')
   a.href = url
   a.download = filename
+  // Firefox only downloads from a link that is in the page, and revoking the URL in the same
+  // tick can cancel the download in Safari, so attach it and clean up afterwards
+  document.body.appendChild(a)
   a.click()
-  URL.revokeObjectURL(url)
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
 const downloadTemplate = () => downloadCsv('patients_template.csv', [TEMPLATE_COLUMNS, ...TEMPLATE_ROWS])
+
+const DownloadIcon = () => (
+  <svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}
+    strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3" />
+  </svg>
+)
 
 const TIER_LABEL: Record<Tier, string> = { high: 'High', medium: 'Medium', low: 'Low' }
 const TIER_COLOR: Record<Tier, string> = { high: 'var(--risk-high)', medium: 'var(--risk-medium)', low: 'var(--risk-low)' }
@@ -209,16 +220,16 @@ function CsvUpload() {
             {file ? `${(file.size / 1024).toFixed(1)} KB · click to choose another file` : 'One row per patient · up to 10 MB'}
           </Text>
         </label>
-        <Anchor
-          component="button"
-          type="button"
-          size="sm"
-          fw={600}
-          style={{ alignSelf: 'flex-start', backgroundColor: '#3c9f69', padding: '10px', borderRadius: '20px' }}
+        <Button
+          variant="light"
+          color="brand"
+          radius="xl"
+          style={{ alignSelf: 'flex-start' }}
+          leftSection={<DownloadIcon />}
           onClick={downloadTemplate}
         >
           Download a template with example rows
-        </Anchor>
+        </Button>
         <div className={classes.note}>
           <strong>Columns.</strong> The 16 model fields are required, with the same names as the template.{' '}
           <code>patient_name</code>, <code>mrn</code>, <code>encounter_id</code> and <code>unit_bed</code> are

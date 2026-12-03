@@ -1,4 +1,5 @@
 import '@mantine/core/styles.css'
+import './dark.css'
 import { MantineProvider } from '@mantine/core'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -8,7 +9,8 @@ import { theme } from './theme'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <MantineProvider theme={theme} forceColorScheme="light">
+    {/* the chosen scheme is remembered in localStorage by Mantine */}
+    <MantineProvider theme={theme} defaultColorScheme="light">
       <BrowserRouter>
         <App />
       </BrowserRouter>

@@ -1,15 +1,51 @@
-import { Button, Group, ScrollArea, Text } from '@mantine/core'
+import {
+  Avatar,
+  Group,
+  Menu,
+  ScrollArea,
+  Switch,
+  Text,
+  UnstyledButton,
+  useComputedColorScheme,
+  useMantineColorScheme,
+} from '@mantine/core'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { logout } from '../api/auth'
 import { useUser } from '../components/userContext'
 import classes from './AppLayout.module.css'
 import { NAV } from './nav'
 
+const iconProps = {
+  width: 16,
+  height: 16,
+  viewBox: '0 0 24 24',
+  fill: 'none',
+  stroke: 'currentColor',
+  strokeWidth: 2,
+  strokeLinecap: 'round',
+  strokeLinejoin: 'round',
+} as const
+
+const MoonIcon = () => (
+  <svg {...iconProps} aria-hidden>
+    <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />
+  </svg>
+)
+
+const SignOutIcon = () => (
+  <svg {...iconProps} aria-hidden>
+    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" />
+  </svg>
+)
+
 // Shared shell for signed-in pages: brand + tabs on top, page content below.
 export function AppLayout() {
   const user = useUser()
   const navigate = useNavigate()
   const { pathname } = useLocation()
+  const { setColorScheme } = useMantineColorScheme()
+  const dark = useComputedColorScheme('light') === 'dark'
+  const toggleColorScheme = () => setColorScheme(dark ? 'light' : 'dark')
 
   async function handleSignOut() {
     await logout()
@@ -18,10 +54,18 @@ export function AppLayout() {
 
   return (
     <>
-      <Group component="header" className={classes.header} justify="space-between" wrap="nowrap">
-        <ScrollArea type="never" style={{ flex: 1 }}>
-          <Group gap={4} wrap="nowrap">
-            <span className={classes.brand}>Discharge Risk Console</span>
+      <Group component="header" className={classes.header} justify="space-between" wrap="nowrap" gap={0}>
+        <span className={classes.brand}>
+          <span className={classes.logo} aria-hidden>
+            <svg {...iconProps} width={16} height={16} strokeWidth={2.5}>
+              <path d="M3 12h4l3-8 4 16 3-8h4" />
+            </svg>
+          </span>
+          <span className={classes.brandText}>Discharge Risk Console</span>
+        </span>
+        <span className={classes.divider} aria-hidden />
+        <ScrollArea type="never" style={{ flex: 1, alignSelf: 'stretch' }} classNames={{ viewport: classes.navViewport }}>
+          <nav className={classes.nav} aria-label="Main">
             {NAV.map((item) => (
               <NavLink
                 key={item.to}
@@ -37,16 +81,40 @@ export function AppLayout() {
                 {item.label}
               </NavLink>
             ))}
-          </Group>
+          </nav>
         </ScrollArea>
-        <Group gap="sm" wrap="nowrap" visibleFrom="sm">
-          <Text size="sm" c="gray.7">
-            {user.fullName}
-          </Text>
-          <Button variant="default" size="xs" radius="sm" onClick={handleSignOut}>
-            Sign out
-          </Button>
-        </Group>
+        <Menu position="bottom-end" width={240} shadow="md" withinPortal>
+          <Menu.Target>
+            <UnstyledButton aria-label="Account menu" className={classes.profile}>
+              <Avatar size={34} radius="xl" color="brand" variant="light" />
+            </UnstyledButton>
+          </Menu.Target>
+          <Menu.Dropdown>
+            <div className={classes.who}>
+              <Text size="sm" fw={700} truncate>
+                {user.fullName}
+              </Text>
+              <Text size="xs" c="gray.6" truncate>
+                {user.email}
+              </Text>
+            </div>
+            <Menu.Divider />
+            <Menu.Item
+              closeMenuOnClick={false}
+              leftSection={<MoonIcon />}
+              rightSection={
+                <Switch size="sm" checked={dark} onChange={toggleColorScheme} tabIndex={-1} aria-hidden />
+              }
+              onClick={toggleColorScheme}
+            >
+              Dark theme
+            </Menu.Item>
+            <Menu.Divider />
+            <Menu.Item color="red" leftSection={<SignOutIcon />} onClick={handleSignOut}>
+              Sign out
+            </Menu.Item>
+          </Menu.Dropdown>
+        </Menu>
       </Group>
       <main className={classes.main}>
         <Outlet />

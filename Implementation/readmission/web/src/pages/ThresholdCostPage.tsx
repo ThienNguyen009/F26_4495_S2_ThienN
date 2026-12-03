@@ -1,4 +1,4 @@
-import { Alert, Group, Loader, NumberInput, SimpleGrid, Slider, Stack, Table, Text, Title } from '@mantine/core'
+import { Alert, Group, Loader, NumberInput, SimpleGrid, Slider, Stack, Table, Text, Title, Tooltip } from '@mantine/core'
 import { useEffect, useMemo, useState, type MouseEvent } from 'react'
 import { getThresholdCurve, type CurvePoint, type ThresholdCurve } from '../api/threshold'
 import classes from './ThresholdCostPage.module.css'
@@ -13,6 +13,26 @@ const CANDIDATE_SHARES = [0.05, 0.1, 0.15, 0.2, 0.3, 0.4, 0.6]
 const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })
 const pct = (x: number) => `${Math.round(x * 100)}%`
 const per100 = (x: number) => (x * 100).toFixed(1)
+
+// plain-language name for a cut-off, from the share of discharges it flags
+function approach(flagged: number) {
+  if (flagged <= 0.07) return 'Very strict'
+  if (flagged <= 0.17) return 'Strict'
+  if (flagged <= 0.35) return 'Balanced'
+  if (flagged <= 0.5) return 'Broad'
+  return 'Very broad'
+}
+
+// precision as "1 in N", e.g. 0.25 -> "1 in 4"
+const oneIn = (precision: number) => (precision > 0 ? `1 in ${Math.max(1, Math.round(1 / precision))}` : '—')
+
+function HeaderHint({ label, hint }: { label: string; hint: string }) {
+  return (
+    <Tooltip label={hint} multiline w={240} withArrow>
+      <span className={classes.hint}>{label}</span>
+    </Tooltip>
+  )
+}
 
 const closest = (pts: CurvePoint[], key: keyof CurvePoint, target: number) =>
   pts.reduce((best, p) => (Math.abs(p[key] - target) < Math.abs(best[key] - target) ? p : best))
@@ -75,6 +95,7 @@ export function ThresholdCostPage() {
     )
 
   const sel = economics(selected, curve.base_rate, costs)
+  const bestEcon = economics(best, curve.base_rate, costs)
   const selIndex = curve.points.indexOf(selected)
   const highTier = closest(curve.points, 'threshold', curve.high_threshold)
   const mediumTier = closest(curve.points, 'threshold', curve.medium_threshold)
@@ -92,6 +113,8 @@ export function ThresholdCostPage() {
           {curve.n.toLocaleString()} patients the model was not trained on) so the threshold is picked on evidence.
         </Text>
       </div>
+
+      <TierExplainer curve={curve} high={highTier} medium={mediumTier} />
 
       <div className={classes.layout}>
         <div className={classes.card}>
@@ -119,15 +142,23 @@ export function ThresholdCostPage() {
               mb="md"
               aria-label="Alert threshold"
             />
+            <Group justify="space-between" gap="xs" mt={-8} mb="md" wrap="nowrap">
+              <Text size="xs" c="gray.6">
+                ← Lower: flag more, miss fewer readmissions
+              </Text>
+              <Text size="xs" c="gray.6" ta="right">
+                Higher: flag fewer, more false alarms avoided →
+              </Text>
+            </Group>
             <Text size="sm" c="gray.8">
               Flags {Math.round(sel.flagged)} of every 100 discharges. Catches {pct(selected.recall)} of the patients
               who will return ({sel.caught.toFixed(1)} per 100), while about{' '}
               {Math.round(sel.flagged * (1 - selected.precision))} of those flagged would not have come back.
             </Text>
             <SimpleGrid cols={3} mt="md" pt="md" className={classes.statRow}>
-              <Stat label="Recall" value={selected.recall.toFixed(2)} />
-              <Stat label="Precision" value={selected.precision.toFixed(2)} />
-              <Stat label="Flagged" value={pct(selected.flagged)} />
+              <Stat label="Recall" value={selected.recall.toFixed(2)} hint="↑ Higher is better" />
+              <Stat label="Precision" value={selected.precision.toFixed(2)} hint="↑ Higher is better" />
+              <Stat label="Flagged" value={pct(selected.flagged)} hint="↓ Lower = less workload" />
             </SimpleGrid>
           </div>
 
@@ -145,6 +176,7 @@ export function ThresholdCostPage() {
                 prefix="$"
                 thousandSeparator=","
                 min={0}
+                description="↑ Higher → follow-up pays off more, so flag more patients"
                 value={costs.readmission}
                 onChange={(v) => setCosts({ ...costs, readmission: Number(v) || 0 })}
                 size="xs"
@@ -154,6 +186,7 @@ export function ThresholdCostPage() {
                 prefix="$"
                 thousandSeparator=","
                 min={0}
+                description="↓ Lower is better: cheaper follow-up lets you flag more patients"
                 value={costs.intervention}
                 onChange={(v) => setCosts({ ...costs, intervention: Number(v) || 0 })}
                 size="xs"
@@ -163,6 +196,7 @@ export function ThresholdCostPage() {
                 suffix="%"
                 min={0}
                 max={100}
+                description="↑ Higher is better: follow-up works, so savings grow"
                 value={costs.prevented}
                 onChange={(v) => setCosts({ ...costs, prevented: Number(v) || 0 })}
                 size="xs"
@@ -173,24 +207,46 @@ export function ThresholdCostPage() {
       </div>
 
       <div className={classes.card}>
-        <Text fw={700}>Candidate thresholds</Text>
-        <Text size="sm" c="gray.7">
-          Per 100 discharges, under the cost assumptions above. Best under these costs: threshold{' '}
-          {best.threshold.toFixed(3)} ({money.format(economics(best, curve.base_rate, costs).net)} net per 100). Click
-          a row to select it.
+        <Text fw={700}>Compare thresholds</Text>
+        <Text size="sm" c="gray.7" maw={900}>
+          Each row is a different cut-off, from strict (follow up with only the riskiest few) to broad (follow up with
+          many). Every number is out of <strong>100 discharged patients</strong>, using the costs above. Click a row to
+          select it.
         </Text>
+
+        <div className={classes.bestBox}>
+          <Text size="sm">
+            <strong>Best choice under these costs:</strong> follow up with the top{' '}
+            <strong>{Math.round(bestEcon.flagged)} of every 100</strong> patients (threshold{' '}
+            {best.threshold.toFixed(3)}). That catches <strong>{pct(best.recall)}</strong> of readmissions and{' '}
+            {bestEcon.net >= 0 ? 'saves' : 'loses'} about <strong>{money.format(Math.abs(bestEcon.net))}</strong> per
+            100 discharges.
+          </Text>
+        </div>
+
         <Table.ScrollContainer minWidth={900} mt="sm">
           <Table verticalSpacing="sm" horizontalSpacing="md" className={classes.table}>
             <Table.Thead>
               <Table.Tr>
-                <Table.Th>Threshold</Table.Th>
-                <Table.Th ta="right">Flagged</Table.Th>
-                <Table.Th ta="right">Recall</Table.Th>
-                <Table.Th ta="right">Precision</Table.Th>
-                <Table.Th ta="right">Readmissions caught</Table.Th>
-                <Table.Th ta="right">Intervention cost</Table.Th>
-                <Table.Th ta="right">Avoided cost</Table.Th>
-                <Table.Th>Net benefit</Table.Th>
+                <Table.Th>Approach</Table.Th>
+                <Table.Th ta="right">
+                  <HeaderHint label="Patients followed up" hint="How many of the 100 get a call or visit. Your workload." />
+                </Table.Th>
+                <Table.Th ta="right">
+                  <HeaderHint label="Readmissions caught" hint="Share of patients who really come back that are in the follow-up list (recall)." />
+                </Table.Th>
+                <Table.Th ta="right">
+                  <HeaderHint label="Right calls" hint="Of the patients followed up, how many really would have come back (precision)." />
+                </Table.Th>
+                <Table.Th ta="right">
+                  <HeaderHint label="Follow-up cost" hint="Patients followed up × cost of one follow-up." />
+                </Table.Th>
+                <Table.Th ta="right">
+                  <HeaderHint label="Money saved" hint="Readmissions caught × share prevented × cost of one readmission." />
+                </Table.Th>
+                <Table.Th>
+                  <HeaderHint label="Overall result" hint="Money saved − follow-up cost. Green saves money, red loses it." />
+                </Table.Th>
               </Table.Tr>
             </Table.Thead>
             <Table.Tbody>
@@ -210,18 +266,27 @@ export function ThresholdCostPage() {
                   >
                     <Table.Td>
                       <Group gap={8} wrap="nowrap">
-                        <span className={classes.mono}>{p.threshold.toFixed(3)}</span>
+                        <div>
+                          <div>{approach(p.flagged)}</div>
+                          <Text size="xs" c="gray.6" className={classes.mono}>
+                            threshold {p.threshold.toFixed(3)}
+                          </Text>
+                        </div>
                         {tags.map((t) => (
-                          <span key={String(t)} className={classes.tag}>
+                          <span key={String(t)} className={classes.tag} data-best={t === 'Best' || undefined}>
                             {t}
                           </span>
                         ))}
                       </Group>
                     </Table.Td>
                     <Table.Td ta="right">{Math.round(e.flagged)}</Table.Td>
-                    <Table.Td ta="right">{p.recall.toFixed(2)}</Table.Td>
-                    <Table.Td ta="right">{p.precision.toFixed(2)}</Table.Td>
-                    <Table.Td ta="right">{per100(p.recall * curve.base_rate)}</Table.Td>
+                    <Table.Td ta="right">
+                      {pct(p.recall)}
+                      <Text size="xs" c="gray.6">
+                        {per100(p.recall * curve.base_rate)} patients
+                      </Text>
+                    </Table.Td>
+                    <Table.Td ta="right">{oneIn(p.precision)}</Table.Td>
                     <Table.Td ta="right">{money.format(e.interventionCost)}</Table.Td>
                     <Table.Td ta="right">{money.format(e.avoided)}</Table.Td>
                     <Table.Td>
@@ -232,7 +297,9 @@ export function ThresholdCostPage() {
                             style={{ width: `${(Math.abs(e.net) / maxNet) * 100}%` }}
                           />
                         </span>
-                        <span>{money.format(e.net)}</span>
+                        <span className={classes.net} data-negative={e.net < 0 || undefined}>
+                          {e.net >= 0 ? 'Saves' : 'Loses'} {money.format(Math.abs(e.net))}
+                        </span>
                       </Group>
                     </Table.Td>
                   </Table.Tr>
@@ -242,8 +309,7 @@ export function ThresholdCostPage() {
           </Table>
         </Table.ScrollContainer>
         <Text size="xs" c="gray.6" mt="sm">
-          Net benefit = readmissions caught × share prevented × cost of a readmission − patients flagged × cost of a
-          follow-up. Base rate on the validation set is {pct(curve.base_rate)}. The high and medium tiers in the
+          Hover a column name for what it means. Overall result = money saved − follow-up cost. Base rate on the validation set is {pct(curve.base_rate)}. The high and medium tiers in the
           Discharge queue use thresholds {curve.high_threshold.toFixed(3)} and {curve.medium_threshold.toFixed(3)}.
         </Text>
       </div>
@@ -251,7 +317,91 @@ export function ThresholdCostPage() {
   )
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
+// Plain-language account of how the High / Medium cut-offs in the queue were set (ml/train.py:
+// the 90th and 80th percentiles of validation-set scores).
+function TierExplainer({ curve, high, medium }: { curve: ThresholdCurve; high: CurvePoint; medium: CurvePoint }) {
+  const highShare = Math.round(high.flagged * 100)
+  const mediumShare = Math.round((medium.flagged - high.flagged) * 100)
+  const lowShare = 100 - highShare - mediumShare
+  const steps = [
+    <>
+      The model scored <strong>{curve.n.toLocaleString()} past patients</strong> it had never seen during training.
+    </>,
+    <>We lined them up from highest risk to lowest risk.</>,
+    <>
+      The top <strong>{highShare} in every 100</strong> became <strong>High risk</strong> (score{' '}
+      {curve.high_threshold.toFixed(2)} or above). The next <strong>{mediumShare}</strong> became{' '}
+      <strong>Medium risk</strong> ({curve.medium_threshold.toFixed(2)} or above). Everyone else is Low risk.
+    </>,
+  ]
+
+  return (
+    <div className={classes.card}>
+      <Text fw={700}>How “High” and “Medium” risk were decided</Text>
+      <Text size="sm" c="gray.7">
+        The cut-offs used in the Discharge queue were not picked by hand. They come from three simple steps.
+      </Text>
+
+      <ol className={classes.steps}>
+        {steps.map((s, i) => (
+          <li key={i}>
+            <span className={classes.stepNum}>{i + 1}</span>
+            <Text size="sm">{s}</Text>
+          </li>
+        ))}
+      </ol>
+
+      <div className={classes.tierBar} role="img" aria-label={`Out of 100 patients: ${highShare} high, ${mediumShare} medium, ${lowShare} low risk`}>
+        <span data-tier="high" style={{ flex: highShare }}>
+          {highShare} High
+        </span>
+        <span data-tier="medium" style={{ flex: mediumShare }}>
+          {mediumShare} Med
+        </span>
+        <span data-tier="low" style={{ flex: lowShare }}>
+          {lowShare} Low
+        </span>
+      </div>
+      <Text size="xs" c="gray.6" mt={4}>
+        Out of every 100 discharged patients
+      </Text>
+
+      <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="md" mt="md">
+        <div className={classes.why}>
+          <Text size="sm" fw={700}>
+            Why a fixed share?
+          </Text>
+          <Text size="sm" c="gray.7">
+            Staff can’t call or visit every patient. Flagging a fixed share keeps the follow-up list a predictable,
+            manageable size each day.
+          </Text>
+        </div>
+        <div className={classes.why}>
+          <Text size="sm" fw={700}>
+            How good is it?
+          </Text>
+          <Text size="sm" c="gray.7">
+            About <strong>{Math.round(high.precision * 100)} of every 100</strong> High-risk patients really come back
+            within 30 days. Picking patients at random, only about {Math.round(curve.base_rate * 100)} would. That’s
+            roughly <strong>{(high.precision / curve.base_rate).toFixed(1)}× better</strong> than chance.
+          </Text>
+        </div>
+        <div className={classes.why}>
+          <Text size="sm" fw={700}>
+            Keep in mind
+          </Text>
+          <Text size="sm" c="gray.7">
+            The High tier alone catches about <strong>{pct(high.recall)}</strong> of all readmissions; High and Medium
+            together catch {pct(medium.recall)}. To catch more you have to follow up with more people. Use the
+            slider below to see that trade-off.
+          </Text>
+        </div>
+      </SimpleGrid>
+    </div>
+  )
+}
+
+function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
     <div>
       <Text size="xs" c="gray.7">
@@ -260,6 +410,11 @@ function Stat({ label, value }: { label: string; value: string }) {
       <Text fw={800} fz={20}>
         {value}
       </Text>
+      {hint && (
+        <Text size="xs" c="gray.6">
+          {hint}
+        </Text>
+      )}
     </div>
   )
 }

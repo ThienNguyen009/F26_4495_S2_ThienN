@@ -43,7 +43,19 @@ const RACES = [
 const TIER_LABEL: Record<Tier, string> = { high: 'High risk', medium: 'Medium risk', low: 'Low risk' }
 const TIER_COLOR: Record<Tier, string> = { high: 'var(--risk-high)', medium: 'var(--risk-medium)', low: 'var(--risk-low)' }
 
-// plain-language help shown in the ? tooltip next to each field label
+// Which way each number moves the risk, checked against readmission rates by quartile in the training data.
+const DIRECTION: Partial<Record<keyof typeof INITIAL, string>> = {
+  time_in_hospital: '↑ Longer stay → higher risk',
+  number_inpatient: '↑ More admissions → higher risk (strongest factor)',
+  number_emergency: '↑ More visits → higher risk',
+  number_outpatient: '↑ More visits → slightly higher risk',
+  number_diagnoses: '↑ More diagnoses → higher risk',
+  num_lab_procedures: '↑ More labs → slightly higher risk',
+  num_procedures: '↕ Little effect on risk',
+  num_medications: '↑ More medications → higher risk',
+}
+
+// THIs part is for plain-language help shown in the ? tooltip next to each field label
 const HELP: Partial<Record<keyof typeof INITIAL, string>> = {
   race: 'Used only to check that the model treats groups fairly. It is never sent to the model.',
   age_band: `${AGE_BAND_NOTE} On its own, age has only a small effect on the risk score.`,
@@ -86,14 +98,14 @@ function withHelp(field: keyof typeof INITIAL, label: string): ReactNode {
 }
 
 const INITIAL = {
-  // who this is — kept with the result, never sent to the model
+  // I wrote this because it is for who this is — kept with the result, never sent to the model
   patientName: '',
   mrn: '',
   encounterId: '',
   unitBed: '',
   race: '',
   scoredBy: '',
-  // clinical fields
+  // clinical fields i created for this page
   age_band: '[60-70)',
   gender: 'Female',
   admission_type: 'Emergency',
@@ -119,7 +131,7 @@ export function ScorePatientPage() {
   const [saved, setSaved] = useState<SavedRecord | null>(null)
   const [saving, setSaving] = useState<'dataset' | 'queue' | null>(null)
   const [saveError, setSaveError] = useState<string | null>(null)
-  // any edit after predicting/saving means the shown result no longer matches the form
+  // HEre is any edit after predicting/saving means the shown result no longer matches the form
   const form = useForm({
     initialValues: INITIAL,
     onValuesChange: () => {
@@ -149,7 +161,7 @@ export function ScorePatientPage() {
     }
   }
 
-  // "Add to dataset" saves the record; "Add to queue" saves it (if not saved yet) and puts it on the queue
+  // "Add to dataset" saves the record cuz u can save the data that u created ; "Add to queue" saves it (if not saved yet) and puts it on the queue
   async function handleSave(toQueue: boolean) {
     const { identity, features } = split(form.getValues())
     setSaving(toQueue ? 'queue' : 'dataset')
@@ -177,7 +189,15 @@ export function ScorePatientPage() {
   }
 
   const num = (field: keyof typeof INITIAL, label: string, min = 0, max?: number) => (
-    <NumberInput label={withHelp(field, label)} min={min} max={max} allowDecimal={false} radius="md" {...form.getInputProps(field)} />
+    <NumberInput
+      label={withHelp(field, label)}
+      description={DIRECTION[field]}
+      min={min}
+      max={max}
+      allowDecimal={false}
+      radius="md"
+      {...form.getInputProps(field)}
+    />
   )
   const select = (field: keyof typeof INITIAL, label: string, data: { value: string; label: string }[]) => (
     <NativeSelect label={withHelp(field, label)} data={data} radius="md" {...form.getInputProps(field)} />
@@ -464,7 +484,7 @@ function ResultColumn({
         <Text fw={700} mt={6} mb="md">
           {result ? result.action : '—'}
         </Text>
-        <SimpleGrid cols={2} spacing="sm">
+        <SimpleGrid cols={1} spacing="sm">
           {inQueue ? (
             <Button component={Link} to="/queue" size="md" radius="md" variant="light">
               In queue · open
@@ -481,17 +501,7 @@ function ResultColumn({
               Add to queue
             </Button>
           )}
-          <Button
-            component={Link}
-            to={saved ? `/patient/record/${savedId}` : '/patients'}
-            variant="default"
-            size="md"
-            radius="md"
-            disabled={!saved}
-            title={saved ? undefined : 'Add the record to the dataset first, then open its full page'}
-          >
-            Full explanation
-          </Button>
+          
         </SimpleGrid>
       </Box>
 
