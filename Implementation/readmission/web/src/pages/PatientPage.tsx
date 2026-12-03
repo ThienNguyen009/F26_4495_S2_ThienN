@@ -15,7 +15,16 @@ import {
 } from '@mantine/core'
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
-import { getPatient, saveDecision, type Decision, type DecisionIn, type PatientDetail } from '../api/queue'
+import {
+  getPatient,
+  nextPending,
+  patientHref,
+  saveDecision,
+  type Decision,
+  type DecisionIn,
+  type PatientDetail,
+  type QueuePatient,
+} from '../api/queue'
 import {
   deleteRecord,
   getRecord,
@@ -118,6 +127,7 @@ function PatientDetailView({ kind, id }: { kind: Kind; id: string }) {
               {detail.in_queue ? (
                 <ActionCard
                   detail={detail}
+                  href={`/patient/record/${detail.record_id}`}
                   save={(body) => saveRecordDecision(detail.record_id, body)}
                   onDecision={(d) => setDetail({ ...detail, decision: d })}
                 />
@@ -129,6 +139,7 @@ function PatientDetailView({ kind, id }: { kind: Kind; id: string }) {
           ) : (
             <ActionCard
               detail={detail}
+              href={`/patient/${detail.encounter_id}`}
               save={(body) => saveDecision(detail.encounter_id, body)}
               onDecision={(d) => setDetail({ ...detail, decision: d })}
             />
@@ -183,6 +194,14 @@ function WhyCard({ detail }: { detail: PatientDetail }) {
         SHAP contributions to this prediction in probability points, starting from a base rate of{' '}
         {detail.base_rate.toFixed(2)}.
       </Text>
+      <Text size="sm" c="gray.7" mt="xs">
+        <b>How to read this:</b> SHAP (SHapley Additive exPlanations) shows how much each piece of
+        this patient's information moved their risk score. Every patient starts at the base rate of{' '}
+        {detail.base_rate.toFixed(2)}, which is the model's average prediction. Each bar then pushes the
+        score up (raises risk) or down (lowers risk), ending at this patient's score of{' '}
+        {detail.probability.toFixed(2)}. Longer bars had more influence. These bars explain what the
+        model weighed. They don't show what causes readmission.
+      </Text>
       <Group gap="lg" mt="sm" mb="md">
         <span className={classes.legend} style={{ '--c': 'var(--risk-high)' } as CSSProperties}>
           Raises risk
@@ -227,17 +246,35 @@ function WhyCard({ detail }: { detail: PatientDetail }) {
 
 function ActionCard({
   detail,
+  href,
   save,
   onDecision,
 }: {
   detail: PatientDetail
+  href: string // this patient's own page, so the next-patient lookup can skip it
   save: (body: DecisionIn) => Promise<Decision>
   onDecision: (d: Decision) => void
 }) {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [overrideOpen, setOverrideOpen] = useState(false)
+  // the next undecided queue patient, looked up for a given decision (null when the queue is done)
+  const [lookup, setLookup] = useState<{ for: Decision; next: QueuePatient | null } | null>(null)
   const d = detail.decision
+  const next = d && lookup?.for === d ? lookup.next : undefined // undefined while looking up
+
+  // once this patient is decided, find the next one waiting so review can continue without the queue
+  useEffect(() => {
+    if (!d) return
+    let live = true
+    nextPending(href).then(
+      (p) => live && setLookup({ for: d, next: p }),
+      () => live && setLookup({ for: d, next: null }),
+    )
+    return () => {
+      live = false
+    }
+  }, [d, href])
 
   async function submit(body: DecisionIn) {
     setSaving(true)
@@ -276,6 +313,20 @@ function ActionCard({
             {d.by ?? 'Unknown user'} · {new Date(d.at).toLocaleString()}
           </Text>
         </div>
+      )}
+
+      {d && next !== undefined && (
+        <Button
+          component={Link}
+          to={next ? patientHref(next) : '/queue'}
+          fullWidth
+          size="md"
+          radius="md"
+          mt="md"
+          variant="light"
+        >
+          {next ? `Next pending patient: ${next.encounter_id} →` : 'All patients reviewed. Back to queue →'}
+        </Button>
       )}
 
       {error && (

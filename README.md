@@ -8,6 +8,8 @@
 You can use this demo account to run my project, and one thing u forgot to tell you that u can save the user input into the dataset.
 
 Email: quangthiennguyen1120@gmail.com
+new password:vcV5bbPCfQ9fBvP
+ 
 Password: Thien@1234567
 
 

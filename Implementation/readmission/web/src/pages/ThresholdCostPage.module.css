@@ -171,6 +171,33 @@
   background: var(--mantine-color-gray-1);
 }
 
+.tag[data-best] {
+  color: var(--mantine-color-brand-8);
+  background: var(--mantine-color-brand-1);
+}
+
+.hint {
+  cursor: help;
+  border-bottom: 1px dotted var(--mantine-color-gray-5);
+}
+
+.bestBox {
+  margin-top: 12px;
+  padding: 10px 14px;
+  border-left: 3px solid var(--mantine-color-brand-7);
+  border-radius: 6px;
+  background: var(--mantine-color-brand-0);
+}
+
+.net {
+  font-weight: 600;
+  color: var(--mantine-color-brand-8);
+
+  &[data-negative] {
+    color: #c0322b;
+  }
+}
+
 .netBar {
   position: relative;
   width: 120px;
@@ -189,4 +216,70 @@
       background: #c0322b;
     }
   }
+}
+
+/* "how the tiers were decided" explainer */
+.steps {
+  list-style: none;
+  margin: 14px 0 16px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+
+  & li {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+  }
+}
+
+.stepNum {
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--mantine-color-brand-8);
+  background: var(--mantine-color-brand-1);
+}
+
+.tierBar {
+  display: flex;
+  height: 30px;
+  border-radius: 6px;
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 700;
+
+  & > span {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    white-space: nowrap;
+    color: #fff;
+  }
+
+  & > span[data-tier='high'] {
+    background: #c0322b;
+  }
+  & > span[data-tier='medium'] {
+    background: #b8860b;
+  }
+  & > span[data-tier='low'] {
+    color: var(--mantine-color-gray-8);
+    background: var(--mantine-color-gray-2);
+  }
+}
+
+.why {
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: var(--mantine-color-gray-0);
+  border: 1px solid var(--mantine-color-gray-2);
 }

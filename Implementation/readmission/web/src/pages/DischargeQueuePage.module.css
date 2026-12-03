@@ -102,13 +102,36 @@ button.stat {
   border-radius: 4px;
   font-size: 12px;
   font-weight: 600;
-  color: var(--mantine-color-brand-8);
-  background: var(--mantine-color-brand-0);
+  color: var(--mantine-color-gray-8);
+  background: var(--mantine-color-gray-1);
+  border: 1px dashed var(--mantine-color-gray-4);
 
-  &[data-overridden] {
+  &[data-status='assigned'] {
+    color: var(--mantine-color-brand-8);
+    background: var(--mantine-color-brand-0);
+    border-style: solid;
+    border-color: transparent;
+  }
+
+  &[data-status='overridden'] {
     color: #8a6508;
     background: color-mix(in srgb, var(--risk-medium) 12%, white);
+    border-style: solid;
+    border-color: transparent;
   }
+}
+
+.progressCard {
+  padding: 14px 20px;
+  border: 1px solid var(--mantine-color-gray-3);
+  border-radius: 8px;
+  background: var(--mantine-color-white);
+}
+
+/* reviewed rows step back so the pending ones stand out */
+.decided td {
+  background: var(--mantine-color-gray-0);
+  color: var(--mantine-color-gray-7);
 }
 
 .bar {
@@ -139,4 +162,9 @@ button.stat {
   font-weight: 600;
   color: var(--tier);
   background: color-mix(in srgb, var(--tier) 12%, white);
+}
+
+.howLink {
+  color: var(--mantine-color-brand-8);
+  font-weight: 600;
 }
