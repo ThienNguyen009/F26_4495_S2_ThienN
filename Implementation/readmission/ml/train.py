@@ -56,13 +56,14 @@ def main():
             p = pipe.predict_proba(S["val"][cols])[:, 1]
             rows.append({"features": set_name, **evaluate(S["val"]["target"], p, name)})
 
-        ### PR-AUC because the positive class is rare and the app's job is ranking patients
+        ### PR-AUC for me because the positive class is rare and the app's job is ranking patients
         best = max(rows, key=lambda r: r["pr_auc"])["model"]
         p = fitted[best].predict_proba(S["test"][cols])[:, 1]
         test_rows.append({"features": set_name, **evaluate(S["test"]["target"], p, best)})
 
-        ### risk tiers by follow-up capacity, read off validation (never test):
-        ### top 10% of patients are high, the next 10% medium
+        ### Here we can see the risk tiers by follow-up capacity, read off validation (never test):
+        ### It shows top 10% of patients are high, the next 10% medium, and others are low 
+        ## This is one of my Feature.
         p_val = fitted[best].predict_proba(S["val"][cols])[:, 1]
         joblib.dump({"pipeline": fitted[best],
                      "high_threshold": float(np.quantile(p_val, 0.90)),

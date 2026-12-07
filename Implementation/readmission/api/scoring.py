@@ -101,6 +101,9 @@ SOURCE = source_fields()
 def explain(X: pd.DataFrame) -> tuple[float, float, pd.Series]:
     """SHAP values per form field, rescaled from log-odds to probability points so they
     add up from the model's baseline to this patient's score."""
+    #### THis is also one of the hardest part
+    #### this feature helps scoring API with per patient with SHAP explanation.
+    #### feature 3
     contribs = PIPELINE["model"].get_booster().predict(
         xgb.DMatrix(PIPELINE["prep"].transform(X)), pred_contribs=True)[0]
     bias = contribs[-1]
